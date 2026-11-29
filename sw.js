@@ -1,6 +1,6 @@
 // Service worker: offline app shell (stale-while-revalidate for app files, cache-first for fonts).
 // API calls to GitHub are never cached.
-const VERSION = 'pvs-v1.2.0';
+const VERSION = 'pvs-v1.3.0';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/actions.js', './js/store.js', './js/ui.js', './js/schema.js', './js/demo.js',
@@ -11,7 +11,7 @@ const SHELL = [
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {

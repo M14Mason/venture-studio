@@ -341,6 +341,13 @@ async function boot() {
   if (sp.get('capture') !== null) { history.replaceState(null, '', location.pathname + location.hash); setTimeout(() => openCapture(), 200); }
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    // When a new version takes over, reload once so updates apply without hunting for a banner.
+    let reloading = false;
+    const hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloading || document.querySelector('.scrim')) return;
+      reloading = true; location.reload();
+    });
     navigator.serviceWorker.register('./sw.js').then(reg => {
       reg.addEventListener('updatefound', () => {
         const nw = reg.installing;

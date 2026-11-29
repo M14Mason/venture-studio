@@ -409,6 +409,20 @@ select.input { appearance: none; background-image: url("data:image/svg+xml,%3Csv
 .cal-wrap { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) 260px; align-items: start; }
 .grid > *, .board > *, .hero > * { min-width: 0; }
 
+/* ---------- installed desktop app (title bar drawn by the app) ----------
+   Keep content clear of the window's minimize/maximize/close buttons and let the bar drag the window. */
+@media (display-mode: window-controls-overlay) {
+  .top {
+    -webkit-app-region: drag; app-region: drag;
+    padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 16px);
+    padding-left: calc(env(titlebar-area-x, 0px) + 32px);
+    height: max(60px, env(titlebar-area-height, 0px));
+  }
+  .top button, .top a, .top input, .top .crumbs a { -webkit-app-region: no-drag; app-region: no-drag; }
+  .side { padding-top: max(18px, env(titlebar-area-height, 0px)); }
+  .scrim { padding-top: max(8vh, calc(env(titlebar-area-height, 0px) + 20px)); }
+}
+
 /* ---------- responsive ---------- */
 @media (max-width: 1100px) {
   .g4 { grid-template-columns: repeat(2, minmax(0,1fr)); }
