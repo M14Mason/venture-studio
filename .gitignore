@@ -1,0 +1,5 @@
+private/
+node_modules/
+*.backup.json
+venture-studio-backup-*.json
+.claude/settings.local.json
