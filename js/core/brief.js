@@ -108,5 +108,7 @@ Ops (use exact venture names from the brief; omit "venture" for general items):
 - log {venture?, text}  — a timeline/history entry
 - profile {bio?, interests?, skills?, goals?, style?}
 - inbox {text}  — when unsure where something belongs
+- forget {title}  — delete an outdated memory
+- venture {name, rename}  — rename an existing venture
 
 Rules: only include what we actually discussed; prefer several small precise ops over one giant note; capture decisions with their rationale; record durable facts about me as "memory".`;

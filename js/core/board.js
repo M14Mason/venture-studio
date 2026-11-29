@@ -155,7 +155,7 @@ export function boardReview(vault, v) {
 
 // ---------------- Not worth it ----------------
 // Each flag: { id, kind, refId, verdict: Kill|Pause|Drop|Defer|Merge|Close|Fix, title, reason, severity 1-3, ventureId }
-const VANITY = /\b(logo|rebrand|brand identity|business cards?|merch|swag|stickers?|perfect|polish|pixel|refactor|rewrite|redesign|trademark|incorporat|llc|office|custom domain|buy domain|more domains|dark mode|animations?|investor deck|pitch deck|press release|patent|font|color palette|mascot)\b/i;
+const VANITY = /\b(logo|rebrand|brand identity|business cards?|merch|swag|stickers?|perfect|polish|pixel|refactor|rewrite|redesign|office|custom domain|buy domain|more domains|dark mode|animations?|investor deck|pitch deck|press release|font|color palette|mascot)\b/i;
 
 export function notWorthIt(vault) {
   const out = [];
@@ -165,11 +165,12 @@ export function notWorthIt(vault) {
 
   // Ventures
   const ranking = focusRanking(vault);
-  const building = ventures.filter(v => v.category !== 'Experience');
+  const building = ventures.filter(v => v.category !== 'Experience' && ['Idea', 'Validating', 'Building', 'Waitlist'].includes(v.status));
   const capacity = profile.hours ? Math.max(1, Math.floor(Number(profile.hours) / 8)) : 3;
   if (building.length > capacity) {
-    const tail = ranking.filter(r => r.venture.category !== 'Experience').slice(capacity);
-    for (const r of tail) add({ kind: 'venture', refId: r.venture.id, ventureId: r.venture.id, verdict: 'Pause', severity: 2, title: r.venture.name, reason: `You have ${building.length} active builds${profile.hours ? ` and ~${profile.hours}h/week` : ''} — realistic capacity is ~${capacity}. This ranks #${ranking.indexOf(r) + 1} for your attention; pausing it frees real time for the leaders.` });
+    const ids = new Set(building.map(b => b.id));
+    const tail = ranking.filter(r => ids.has(r.venture.id)).slice(capacity);
+    for (const r of tail) add({ kind: 'venture', refId: r.venture.id, ventureId: r.venture.id, verdict: 'Pause', severity: 2, title: r.venture.name, reason: `You have ${building.length} things in active build${profile.hours ? ` and ~${profile.hours}h/week` : ''} — realistic capacity is ~${capacity}. This ranks #${ranking.indexOf(r) + 1} for your attention; pausing it frees real time for the leaders.` });
   }
   for (const v of ventures) {
     const h = ventureHealth(vault, v);

@@ -1,6 +1,6 @@
 // Service worker: offline app shell (stale-while-revalidate for app files, cache-first for fonts).
 // API calls to GitHub are never cached.
-const VERSION = 'pvs-v1.1.0';
+const VERSION = 'pvs-v1.2.0';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/actions.js', './js/store.js', './js/ui.js', './js/schema.js', './js/demo.js',

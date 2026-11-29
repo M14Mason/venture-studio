@@ -7,7 +7,7 @@
 //
 // The PWA parses pasted/shared text; the CLI applies packets straight to the synced vault.
 
-import { list, get, put, patch, findVenture, logActivity } from './vault.js';
+import { list, get, put, patch, remove, findVenture, logActivity } from './vault.js';
 import { todayISO, toLocalDate, weekKey, hashStr, nowISO, similarity, DAY } from './util.js';
 
 export const OPS = {
@@ -31,6 +31,7 @@ export const OPS = {
   log: 'Add a history/timeline entry',
   profile: 'Update my profile',
   inbox: 'Drop raw text in the inbox for triage',
+  forget: 'Delete an outdated memory (closest title match)',
 };
 
 const ALIASES = { add_task: 'task', todo: 'task', done: 'complete', complete_task: 'complete', fact: 'memory', remember: 'memory', thesis: 'research', post: 'content', update_venture: 'venture', project: 'venture', timeline: 'log', history: 'log', insight: 'note' };
@@ -99,7 +100,12 @@ export function planPacket(vault, packet) {
     const ventureName = op.venture || op.project || op.ventureName || '';
     let venture = null, needsVenture = false;
     if (op.op === 'venture') venture = findVenture(vault, op.name || op.venture);
-    else if (ventureName) { venture = findVenture(vault, ventureName); needsVenture = !venture; }
+    else if (ventureName) {
+      venture = findVenture(vault, ventureName);
+      // A venture created earlier in this same packet counts as found.
+      const createdHere = !venture && packet.ops.slice(0, i).some(o => o.op === 'venture' && similarity(o.rename || o.name || '', ventureName) >= 0.6);
+      needsVenture = !venture && !createdHere;
+    }
     return { index: i, op, ventureName, venture, needsVenture, label: describe(op, venture) };
   });
 }
@@ -154,6 +160,12 @@ export function applyPacket(vault, packet, { ventureMap = {}, skip = new Set(), 
 
 function applyOne(vault, step, override, source) {
   const { op } = step;
+  if (op.op === 'venture') step.venture = findVenture(vault, op.name || op.venture);
+  // Re-resolve at apply time: earlier ops in this packet may have created or renamed the venture.
+  if (step.ventureName && op.op !== 'venture') {
+    const now = findVenture(vault, step.ventureName);
+    if (now) { step.venture = now; if (override === '__new') override = undefined; }
+  }
   let ventureId = step.venture ? step.venture.id : null;
   if (override === '__none') ventureId = null;
   else if (override === '__new' || (step.needsVenture && override === undefined && op.createVenture)) {
@@ -166,7 +178,8 @@ function applyOne(vault, step, override, source) {
   let rec;
   switch (op.op) {
     case 'venture': {
-      const fields = strip(op, 'name');
+      const fields = strip(op, 'name', 'rename');
+      if (op.rename && step.venture) fields.name = op.rename;
       for (const k of ['tags', 'aliases']) if (fields[k] && !Array.isArray(fields[k])) fields[k] = String(fields[k]).split(',').map(s => s.trim()).filter(Boolean);
       if (step.venture) {
         rec = patch(vault, step.venture.id, fields);
@@ -253,6 +266,14 @@ function applyOne(vault, step, override, source) {
       const prof = get(vault, 'profile');
       const f = strip(op);
       rec = prof ? patch(vault, 'profile', f) : put(vault, 'profile', f);
+      break;
+    }
+    case 'forget': {
+      let best = null, s = 0;
+      for (const m of list(vault, 'memory')) { const x = similarity(m.title, op.title || op.text || ''); if (x > s) { s = x; best = m; } }
+      if (!best || s < 0.6) throw new Error(`No memory matching “${op.title}”`);
+      remove(vault, best.id);
+      rec = { id: best.id };
       break;
     }
     case 'inbox':
