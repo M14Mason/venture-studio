@@ -4,7 +4,7 @@ import { formModal, toast } from './ui.js';
 import { todayISO, nowISO, weekKey } from './core/util.js';
 import * as V from './core/vault.js';
 
-export const VENTURE_STATUS = ['Idea', 'Validating', 'Building', 'Waitlist', 'Live', 'Active', 'Paused', 'Completed', 'Archived'];
+export const VENTURE_STATUS = ['Idea', 'Validating', 'Building', 'Waitlist', 'Live', 'Active', 'Paused', 'Completed', 'Archived', 'Killed'];
 export const STAGES = ['Exploration', 'Validation', 'Build', 'Launch', 'Growth', 'Scale'];
 export const CATEGORIES = ['Fintech', 'Software', 'Business', 'Website', 'Experience', 'Research', 'Creative'];
 export const PRIORITIES = ['Critical', 'High', 'Medium', 'Low'];

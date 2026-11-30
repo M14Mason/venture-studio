@@ -10,7 +10,7 @@ import { on } from '../actions.js';
 import * as V from '../core/vault.js';
 import { askClaude } from './advisor.js';
 import { boardReview } from '../core/board.js';
-import { signals, grouped, UNFILED } from '../core/folders.js';
+import { signals, grouped, UNFILED, isClosed, OUTCOMES } from '../core/folders.js';
 import { sigDot, legend, sortSelect, sortMode, isCollapsed } from './vfolders.js';
 import { ghState } from './connectors.js';
 import { repoFor, shipLabel } from '../core/github.js';
@@ -33,21 +33,21 @@ let filter = 'active';
 export function render(r) {
   if (r.name === 'v') return workspace(r);
   const all = store.ventures();
-  const groups = { active: all.filter(isActiveVenture), focus: all.filter(v => v.focus && isActiveVenture(v)), dormant: all.filter(v => !isActiveVenture(v)), all };
+  const groups = { active: all.filter(v => isActiveVenture(v) && !isClosed(v)), focus: all.filter(v => v.focus && isActiveVenture(v) && !isClosed(v)), dormant: all.filter(v => v.status === 'Paused' && !isClosed(v)), closed: all.filter(isClosed), all };
   const list = groups[filter] || groups.active;
   return `
   <div class="page-head">
     <div><div class="eyebrow">Portfolio</div><h1>Ventures</h1><div class="sub">Businesses, software, websites, research and experiences — each with its own workspace.</div></div>
     <div class="actions"><button class="btn" data-a="go" data-href="#/advisor?tab=compare">${icon('scale')} Compare</button><button class="btn primary" data-a="new" data-type="venture">${icon('plus')} New venture</button></div>
   </div>
-  <div class="row between wrap mb gap-s"><div class="chips">${[['active', 'Active'], ['focus', 'Focus'], ['dormant', 'Paused & archived'], ['all', 'All']].map(([k, l]) => `<button class="chip ${filter === k ? 'on' : ''}" data-a="vFilter" data-k="${k}">${l} <span class="faint">${groups[k].length}</span></button>`).join('')}</div>
+  <div class="row between wrap mb gap-s"><div class="chips">${[['active', 'Active'], ['focus', 'Focus'], ['dormant', 'Paused'], ['closed', 'Closed'], ['all', 'All']].map(([k, l]) => `<button class="chip ${filter === k ? 'on' : ''}" data-a="vFilter" data-k="${k}">${l} <span class="faint">${groups[k].length}</span></button>`).join('')}</div>
     <div class="row gap-s wrap">${sortSelect()}<button class="btn sm" data-a="newFolder">${icon('layers')} New folder</button></div></div>
   ${legend()}
   ${list.length ? (() => { const sig = signals(store.vault); const gs = grouped(store.vault, list, sortMode()); const flat = gs.length === 1 && gs[0].name === UNFILED;
-    return gs.map(g => { const shut = isCollapsed('page', g.name); const c = { red: 0, yellow: 0, green: 0, grey: 0 }; g.items.forEach(v => c[sig[v.id].color]++);
-      return `<section class="vfolder ${shut ? 'shut' : ''}" data-drop-folder="${esc(g.name)}">
-        ${flat ? '' : `<div class="vfolder-h"><button class="vfolder-t" data-a="toggleFolder" data-where="page" data-folder="${esc(g.name)}"><svg class="caret" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg><h2>${esc(g.name)}</h2><span class="cnt">${g.items.length}</span></button><span class="row gap-s tiny faint">${['red', 'yellow', 'green', 'grey'].filter(k => c[k]).map(k => `<span class="row" style="gap:5px">${sigDot({ color: k, label: '' })}${c[k]}</span>`).join('')}</span>${g.name !== UNFILED ? `<button class="btn ghost sm icon" data-a="folderMenu" data-folder="${esc(g.name)}" title="Folder options">${icon('more')}</button>` : ''}</div>`}
-        ${shut ? '' : `<div class="grid g3">${g.items.map(v => card(v, sig[v.id], g.name)).join('') || `<div class="drop-hint">Drag ventures here</div>`}</div>`}
+    let pShut = false; return gs.map(g => { if (g.depth === 1 && pShut) return ''; if (!['active', 'all'].includes(filter) && !(g.total ?? g.items.length)) return ''; const shut = isCollapsed('page', g.name); if (!g.depth) pShut = shut; const c = { red: 0, yellow: 0, green: 0, grey: 0 }; g.items.forEach(v => c[sig[v.id].color]++);
+      return `<section class="vfolder ${shut ? 'shut' : ''} ${g.depth ? 'sub' : ''}" data-drop-folder="${esc(g.name)}">
+        ${flat ? '' : `<div class="vfolder-h"><button class="vfolder-t" data-a="toggleFolder" data-where="page" data-folder="${esc(g.name)}"><svg class="caret" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg><h2>${esc(g.label || g.name)}</h2><span class="cnt">${g.total ?? g.items.length}</span>${g.depth && OUTCOMES[g.label] ? `<span class="tiny faint">${esc(OUTCOMES[g.label].hint)}</span>` : ''}</button><span class="row gap-s tiny faint">${['red', 'yellow', 'green', 'grey'].filter(k => c[k]).map(k => `<span class="row" style="gap:5px">${sigDot({ color: k, label: '' })}${c[k]}</span>`).join('')}</span>${g.name !== UNFILED && !g.depth && g.name !== 'Closed' ? `<button class="btn ghost sm icon" data-a="folderMenu" data-folder="${esc(g.name)}" title="Folder options">${icon('more')}</button>` : ''}</div>`}
+        ${shut || (g.hasKids && !g.items.length) ? '' : `<div class="grid g3">${g.items.map(v => card(v, sig[v.id], g.name)).join('') || `<div class="drop-hint">Drag ventures here</div>`}</div>`}
       </section>`; }).join(''); })() : empty('No ventures here', 'Add a startup, an internship, a side project — anything you are building or learning from.', `<button class="btn primary" data-a="new" data-type="venture">${icon('plus')} New venture</button>`)}`;
 }
 on('vFilter', el => { filter = el.dataset.k; store.emit('ui'); });
@@ -58,7 +58,7 @@ function card(v, sg = null, folder = '') {
   const next = store.all('task', t => t.ventureId === v.id && t.status !== 'done').length;
   const s = m ? m.series.slice(-10) : [];
   return `<div class="card vcard" style="--c:${vColor(v)}" data-a="go" data-href="#/v/${v.id}" draggable="true" data-drag-v="${v.id}" data-folder="${esc(folder || UNFILED)}">
-    <div class="row">${sg ? `<span class="vcard-sig">${sigDot(sg)}</span>` : ''}${ventureIcon(v)}<div class="grow" style="min-width:0"><h3 class="ellipsis">${esc(v.name)}${v.focus ? ` <span class="acc" style="font-size:12px">★</span>` : ''}</h3><div class="faint tiny ellipsis">${esc(v.url || v.category || '')}</div></div>${statusPill(v.status)}<button class="btn ghost sm icon vcard-more" data-a="vcardMenu" data-id="${v.id}" title="Move, flag, pin">${icon('more')}</button></div>
+    <div class="row">${sg ? `<span class="vcard-sig">${sigDot(sg)}</span>` : ''}${ventureIcon(v)}<div class="grow" style="min-width:0"><h3 class="ellipsis">${esc(v.name)}${v.focus ? ` <span class="acc" style="font-size:12px">★</span>` : ''}</h3><div class="faint tiny ellipsis">${esc(v.url || v.category || '')}</div></div>${statusPill(v.status)}${v.closed ? `<button class="btn ghost sm vcard-close" data-a="reopenVenture" data-id="${v.id}" title="Bring it back">${icon('back')} Reopen</button>` : `<button class="btn ghost sm vcard-close" data-a="closeVenture" data-id="${v.id}" title="Close it — moves to Closed and stops tracking it">${icon('check')} Close</button>`}<button class="btn ghost sm icon vcard-more" data-a="vcardMenu" data-id="${v.id}" title="Move, flag, pin">${icon('more')}</button></div>
     ${sg && sg.color === 'red' ? `<div class="vcard-alert">${esc(sg.label.replace('Needs attention — ', ''))}</div>` : ''}
     <div class="sum">${esc(v.oneLiner || v.summary || 'No summary yet.')}</div>
     ${m ? `<div class="row between"><div class="row gap-l">${m.users !== null ? `<div><div class="num" style="font-size:17px;font-weight:500">${fmtNum(m.users, { compact: true })}</div><div class="tiny faint">users ${delta(m.dUsers)}</div></div>` : ''}${m.waitlist !== null ? `<div><div class="num" style="font-size:17px;font-weight:500">${fmtNum(m.waitlist, { compact: true })}</div><div class="tiny faint">waitlist ${delta(m.dWaitlist)}</div></div>` : ''}</div>${sparkline(s.map(x => (x.users || 0) + (x.waitlist || 0)), { w: 80, h: 28, color: vColor(v) })}</div>` : ''}
@@ -85,6 +85,7 @@ function workspace(r) {
     <div class="actions">
       <button class="btn" data-a="askVenture" data-id="${v.id}">${icon('claude')} Ask Claude</button>
       <button class="btn" data-a="edit" data-id="${v.id}">${icon('edit')} Edit</button>
+      ${v.closed ? `<button class="btn" data-a="reopenVenture" data-id="${v.id}">${icon('back')} Reopen</button>` : `<button class="btn" data-a="closeVenture" data-id="${v.id}" title="Moves it to Closed and stops tracking it">${icon('check')} Close</button>`}
       <button class="btn icon" data-a="ventureMenu" data-id="${v.id}" aria-label="More">${icon('more')}</button>
     </div>
   </div>

@@ -19,10 +19,10 @@ export function render() {
   const isThis = wk === weekKey();
   const stats = weekStats(store.vault, wk);
   const today = todayISO();
-  const open = store.all('task', t => t.status !== 'done');
+  const open = store.all('task', t => t.status !== 'done' && !t.parked);
   const overdue = sortTasks(open.filter(t => t.due && t.due < today));
   const todayList = sortTasks(open.filter(t => t.today || t.due === today));
-  let all = store.all('task', t => tf.show === 'open' ? t.status !== 'done' : tf.show === 'done' ? t.status === 'done' : true);
+  let all = store.all('task', t => tf.show === 'open' ? t.status !== 'done' && !t.parked : tf.show === 'done' ? t.status === 'done' : true);
   if (tf.venture) all = all.filter(t => (tf.venture === '_none' ? !t.ventureId : t.ventureId === tf.venture));
   if (tf.pri) all = all.filter(t => t.priority === tf.pri);
   const groups = new Map();

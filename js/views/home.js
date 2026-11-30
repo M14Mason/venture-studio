@@ -38,7 +38,7 @@ export function render() {
   const cut = notWorthIt(store.vault);
   const focus = focusRanking(store.vault).slice(0, 3);
   const today = todayISO();
-  const todayTasks = sortTasks(store.all('task', t => t.status !== 'done' && (t.today || (t.due && t.due <= today))));
+  const todayTasks = sortTasks(store.all('task', t => t.status !== 'done' && !t.parked && (t.today || (t.due && t.due <= today))));
   const doneToday = store.all('task', t => t.status === 'done' && (t.doneAt || '').slice(0, 10) === today).length;
   const wk = weekStats(store.vault);
   const alerts = obs.filter(o => o.level === 'alert').length;

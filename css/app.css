@@ -457,6 +457,15 @@ select.input { appearance: none; background-image: url("data:image/svg+xml,%3Csv
 .vcard.drop-before { box-shadow: -3px 0 0 var(--accent); }
 .drop-hint { grid-column: 1 / -1; padding: 22px; text-align: center; color: var(--text-3); font-size: 12.5px; border: 1px dashed var(--line-2); border-radius: 14px; }
 
+
+.side-folder.sub .side-folder-h { padding-left: 24px; font-size: 10.5px; }
+.side-folder-list.sub { padding-left: 18px; }
+.vfolder.sub { margin-left: 22px; margin-bottom: 18px; }
+.vfolder.sub .vfolder-t h2 { font-size: 13.5px; color: var(--text-2); }
+.vcard-close { opacity: 0; transition: opacity .15s; padding: 0 8px; gap: 5px; font-size: 12px; }
+.vcard:hover .vcard-close, .vcard-close:focus { opacity: 1; }
+@media (hover: none) { .vcard-close { opacity: 1; } }
+
 /* ---------- installed desktop app (title bar drawn by the app) ----------
    Keep content clear of the window's minimize/maximize/close buttons and let the bar drag the window. */
 @media (display-mode: window-controls-overlay) {

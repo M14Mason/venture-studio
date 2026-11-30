@@ -2,11 +2,11 @@
 import { store, local, saveLocal } from '../store.js';
 import { esc, icon, toast, popMenu, formModal, confirmBox } from '../ui.js';
 import { on } from '../actions.js';
-import { folderList, setFolders, moveVenture, UNFILED, SORTS } from '../core/folders.js';
+import { folderList, setFolders, moveVenture, UNFILED, SORTS, CLOSED, OUTCOMES, closeVenture, reopenVenture, autoOutcome } from '../core/folders.js';
 import * as V from '../core/vault.js';
 
 export const sortMode = () => local.vSort || 'manual';
-export const isCollapsed = (where, name) => !!(local.collapsed || {})[where + ':' + name];
+export const isCollapsed = (where, name) => { const c = (local.collapsed || {})[where + ':' + name]; return c === undefined ? (where === 'side' && name === CLOSED) : !!c; };
 
 export const sigDot = s => `<span class="sig sig-${s.color}" title="${esc(s.label)}"></span>`;
 
@@ -15,7 +15,7 @@ export const legend = () => `<div class="sig-legend"><span>${sigDot({ color: 're
 export const sortSelect = () => `<label class="small muted row gap-s">Sort <select class="input sm" data-change="vSort">${SORTS.map(([k, l]) => `<option value="${k}" ${sortMode() === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
 
 on('vSort', el => { saveLocal({ vSort: el.value }); store.emit('ui'); });
-on('toggleFolder', el => { const k = el.dataset.where + ':' + el.dataset.folder; const c = { ...(local.collapsed || {}) }; c[k] = !c[k]; saveLocal({ collapsed: c }); store.emit('ui'); });
+on('toggleFolder', el => { const k = el.dataset.where + ':' + el.dataset.folder; const c = { ...(local.collapsed || {}) }; c[k] = !isCollapsed(el.dataset.where, el.dataset.folder); saveLocal({ collapsed: c }); store.emit('ui'); });
 
 function askName(title, value = '') {
   return new Promise(res => formModal({ title, fields: [{ key: 'name', label: 'Folder name', required: true, full: true, placeholder: 'e.g. Main bets' }], data: { name: value }, saveLabel: 'Save', onSave: vals => res(vals.name?.trim() || '') }));
@@ -42,11 +42,14 @@ on('folderMenu', el => {
 
 on('vcardMenu', el => {
   const v = store.one(el.dataset.id); if (!v) return;
-  const fs = folderList(store.vault).filter(f => f !== v.folder);
+  const fs = folderList(store.vault).filter(f => f !== v.folder && f !== CLOSED && !f.startsWith(CLOSED + '/'));
   popMenu(el, [
     ...fs.map(f => ({ label: `Move to ${f}`, icon: 'layers', run: () => { store.mutate(x => moveVenture(x, v.id, { folder: f })); toast(`${v.name} → ${f}`); } })),
     v.folder && { label: 'Move to Unfiled', icon: 'layers', run: () => store.mutate(x => moveVenture(x, v.id, { folder: UNFILED })) },
     { label: 'New folder with this…', icon: 'plus', run: () => actionsNewFolder(v.id) },
+    '-',
+    v.closed ? { label: 'Reopen', icon: 'back', run: () => doReopen(v.id) } : { label: `Close → ${autoOutcome(store.vault, v)}`, icon: 'check', run: () => doClose(v.id) },
+    ...(!v.closed ? Object.keys(OUTCOMES).filter(o => o !== autoOutcome(store.vault, v)).map(o => ({ label: `Close as ${o.toLowerCase()}`, icon: 'check', run: () => doClose(v.id, o) })) : []),
     '-',
     { label: v.attention ? 'Clear red flag' : 'Flag: needs attention', icon: 'flag', run: () => store.update(v.id, { attention: !v.attention }) },
     { label: v.focus ? 'Unpin focus' : 'Pin as focus', icon: 'star', run: () => store.update(v.id, { focus: !v.focus }) },
@@ -85,7 +88,25 @@ document.addEventListener('drop', e => {
   const t = target(e); if (!t) return;
   e.preventDefault();
   const id = dragId; const v = store.one(id);
+  const into = t.folder === CLOSED || t.folder.startsWith(CLOSED + '/');
+  if (into) { if (!v?.closed) doClose(id, OUTCOMES[t.folder.split('/')[1]] ? t.folder.split('/')[1] : null); else store.mutate(x => { moveVenture(x, id, { folder: t.folder, beforeId: t.before }); const o = t.folder.split('/')[1]; if (OUTCOMES[o]) V.patch(x, id, { status: OUTCOMES[o].status, closed: { ...v.closed, outcome: o } }); }); return; }
+  if (v?.closed) store.mutate(x => reopenVenture(x, id));
   store.mutate(x => moveVenture(x, id, { folder: t.folder, beforeId: t.before }));
   if (sortMode() !== 'manual') { saveLocal({ vSort: 'manual' }); store.emit('ui'); }
   if (v && (v.folder || UNFILED) !== t.folder) toast(`${v.name} → ${t.folder}`);
 });
+
+// ---------- close / reopen ----------
+export function doClose(id, outcome = null) {
+  const v = store.one(id); if (!v) return;
+  const o = store.mutate(x => closeVenture(x, id, outcome));
+  if (!o) return;
+  toast(`${v.name} closed → ${CLOSED} / ${o}`, { action: { label: 'Undo', run: () => store.mutate(x => reopenVenture(x, id)) }, ms: 7000 });
+}
+export function doReopen(id) {
+  const v = store.one(id); if (!v) return;
+  store.mutate(x => reopenVenture(x, id));
+  toast(`${v.name} reopened`);
+}
+on('closeVenture', el => doClose(el.dataset.id, el.dataset.outcome || null));
+on('reopenVenture', el => doReopen(el.dataset.id));
