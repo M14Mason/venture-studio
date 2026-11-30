@@ -14,7 +14,7 @@ export const RESEARCH_KINDS = ['Article', 'Report', 'Paper', 'Thesis', 'Note', '
 export const RESEARCH_STATUS = ['Inbox', 'Reading', 'Done'];
 export const IDEA_STAGES = ['Spark', 'Exploring', 'Validating', 'Parked', 'Killed', 'Promoted'];
 export const MEMORY_CATS = ['Profile', 'Preference', 'Principle', 'Context', 'Lesson', 'Fact'];
-export const CHANNELS = ['X', 'LinkedIn', 'Instagram', 'TikTok', 'YouTube', 'Email', 'Blog', 'Reddit', 'Product Hunt', 'Hacker News', 'Community', 'Paid', 'SEO', 'Partnerships', 'Other'];
+export const CHANNELS = ['X', 'LinkedIn', 'Threads', 'Bluesky', 'Instagram', 'TikTok', 'YouTube', 'Email', 'Blog', 'Reddit', 'Product Hunt', 'Hacker News', 'Community', 'Paid', 'SEO', 'Partnerships', 'Other'];
 export const CONTENT_STATUS = ['Idea', 'Drafting', 'Scheduled', 'Published'];
 export const CAMPAIGN_STATUS = ['Planned', 'Active', 'Done'];
 export const EXP_STATUS = ['Backlog', 'Running', 'Won', 'Lost', 'Inconclusive'];
@@ -31,6 +31,7 @@ export const SCHEMAS = {
     { key: 'stage', label: 'Stage', kind: 'select', options: STAGES, default: 'Exploration' },
     { key: 'priority', label: 'Priority', kind: 'select', options: PRIORITIES, default: 'Medium' },
     { key: 'url', label: 'Website / domain', placeholder: 'meridian.app' },
+    { key: 'repo', label: 'GitHub repo', placeholder: 'owner/repo' },
     { key: 'summary', label: 'What is it?', kind: 'textarea', rows: 3, placeholder: 'One paragraph a smart friend would understand.' },
     { key: 'thesis', label: 'Why it matters to you', kind: 'textarea', rows: 2, placeholder: 'Your conviction, edge, and why now.' },
     { key: 'startDate', label: 'Started', kind: 'date' },

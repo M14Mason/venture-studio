@@ -9,16 +9,20 @@ import { on } from '../actions.js';
 import { vTag } from './common.js';
 import { askClaude } from './advisor.js';
 import * as V from '../core/vault.js';
+import { planSprint, shareTarget, POST_CHANNELS } from '../core/autopilot.js';
+import { local, saveLocal } from '../store.js';
+import { copyText } from '../ui.js';
+import { fireWebhook } from './connectors.js';
 
 export const title = () => 'Marketing';
 export const crumbs = r => { const v = r.q.v && store.one(r.q.v); return v ? [{ label: 'Marketing', href: '#/marketing' }, { label: v.name }] : [{ label: 'Marketing' }]; };
 
-const TABS = [['overview', 'Overview'], ['positioning', 'Positioning'], ['calendar', 'Content calendar'], ['campaigns', 'Campaigns'], ['experiments', 'Experiments'], ['launch', 'Launch'], ['studio', 'Claude studio']];
+const TABS = [['autopilot', 'Autopilot'], ['overview', 'Overview'], ['positioning', 'Positioning'], ['calendar', 'Content calendar'], ['campaigns', 'Campaigns'], ['experiments', 'Experiments'], ['launch', 'Launch'], ['studio', 'Claude studio']];
 let calMonth = null;
 
 export function render(r) {
   const vid = r.q.v || '';
-  const tab = r.q.tab || 'overview';
+  const tab = r.q.tab || 'autopilot';
   const v = vid && store.one(vid);
   const vs = store.ventures().filter(x => !['Archived', 'Completed', 'Killed'].includes(x.status) && x.category !== 'Experience');
   const link = (q) => '#/marketing?' + new URLSearchParams(Object.entries({ v: vid, tab, ...q }).filter(([, x]) => x)).toString();
@@ -29,13 +33,47 @@ export function render(r) {
   </div>
   <div class="chips mb"><a class="chip ${!vid ? 'on' : ''}" href="${link({ v: '' })}">All ventures</a>${vs.map(x => `<a class="chip ${vid === x.id ? 'on' : ''}" href="${link({ v: x.id })}"><span class="dot" style="--c:${vColor(x)}"></span>${esc(x.name)}</a>`).join('')}</div>
   <nav class="tabs">${TABS.map(([k, l]) => `<a href="${link({ tab: k })}" class="${tab === k ? 'on' : ''}">${l}</a>`).join('')}</nav>
-  ${(T[tab] || T.overview)(v, vid)}`;
+  ${(T[tab] || T.autopilot)(v, vid)}`;
 }
 
 const scope = (type, vid) => store.all(type, x => !vid || x.ventureId === vid);
 const needVenture = (what) => empty(`Choose a venture`, `${what} is defined per venture — pick one above.`);
 
 const T = {
+  autopilot(v, vid) {
+    const cfg = apCfg();
+    const all = apVentures();
+    const chosen = vid ? [vid] : cfg.ventures.filter(id => store.one(id));
+    const today = todayISO();
+    const due = store.all('content', c => c.date && c.date <= today && c.status !== 'Published' && c.body && (!vid || c.ventureId === vid)).sort((a, b) => a.date.localeCompare(b.date));
+    const upcoming = store.all('content', c => c.date && c.date > today && c.status !== 'Published' && (!vid || c.ventureId === vid)).sort((a, b) => a.date.localeCompare(b.date));
+    const posted = store.all('content', c => c.status === 'Published' && (c.publishedAt || '').slice(0, 7) === today.slice(0, 7)).length;
+    return `<div class="card pad mb" style="background:radial-gradient(700px 220px at 100% 0%, var(--accent-soft), transparent), var(--surface)">
+      <div class="row between wrap gap-l"><div style="max-width:560px"><div class="upper acc">Marketing autopilot</div><div class="serif" style="font-size:26px;margin-top:4px">Posts write themselves. You press one button.</div><div class="small muted mt-s">The studio drafts posts from each venture's own facts, what you shipped and what you finished, spreads them over your calendar, and opens each network's composer pre-filled when it's time. No accounts, no API.</div></div>
+      <div class="row gap-l"><div><div class="score num">${due.length}</div><div class="tiny faint">due now</div></div><div><div class="score num">${upcoming.length}</div><div class="tiny faint">scheduled</div></div><div><div class="score num pos">${posted}</div><div class="tiny faint">posted this month</div></div></div></div>
+    </div>
+    <div class="grid g-main">
+      <div class="col gap-l">
+        <div class="card"><div class="card-head"><h3>Post now</h3><span class="faint small">${due.length ? 'opens the app with the text ready — just hit post' : ''}</span></div><div class="card-body">
+          ${due.length ? due.map(postCard).join('') : `<div class="faint small">Nothing due. ${upcoming.length ? `Next post: ${fmtDate(upcoming[0].date)}.` : 'Generate a plan on the right.'}</div>`}
+        </div></div>
+        ${upcoming.length ? `<div class="card"><div class="card-head"><h3>Coming up</h3><a class="btn ghost sm" href="#/marketing?${vid ? `v=${vid}&` : ''}tab=calendar">Calendar</a></div><div class="card-body"><div class="list">${upcoming.slice(0, 12).map(contentRow).join('')}</div>${upcoming.length > 12 ? `<div class="tiny faint mt-s">+${upcoming.length - 12} more</div>` : ''}</div></div>` : ''}
+      </div>
+      <div class="col gap-l">
+        <div class="card pad"><div class="upper faint">Plan</div>
+          ${vid ? `<div class="small mt-s">For <b>${esc(v.name)}</b></div>` : `<div class="small muted mt-s">Ventures to promote</div><div class="chips mt-s">${all.map(x => `<button class="chip ${chosen.includes(x.id) ? 'on' : ''}" data-a="apToggleV" data-id="${x.id}"><span class="dot" style="--c:${vColor(x)}"></span>${esc(x.name)}</button>`).join('')}</div>`}
+          <div class="small muted mt">Channels</div><div class="chips mt-s">${POST_CHANNELS.map(ch => `<button class="chip ${cfg.channels.includes(ch) ? 'on' : ''}" data-a="apToggleCh" data-ch="${ch}">${ch}</button>`).join('')}</div>
+          <div class="row mt wrap"><label class="small muted">Posts / week <select class="input sm" data-change="apPer">${[2, 3, 5, 7].map(n => `<option ${cfg.perWeek === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+          <label class="small muted">Weeks <select class="input sm" data-change="apWeeks">${[1, 2, 4].map(n => `<option ${cfg.weeks === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
+          <button class="btn primary mt" style="width:100%" data-a="apGenerate" data-v="${vid}">${icon('bolt')} Generate ${cfg.perWeek * cfg.weeks} posts</button>
+          <button class="btn ghost sm mt-s" style="width:100%" data-a="mkAsk" data-mode="posts" data-v="${vid}">${icon('claude')} Want sharper copy? Have Claude rewrite them</button>
+          ${store.all('content', c => c.autopilot && c.status !== 'Published').length ? `<button class="btn ghost sm mt-s danger" style="width:100%" data-a="apClear">Clear unposted autopilot drafts</button>` : ''}
+        </div>
+        <div class="card pad"><div class="upper faint">Automate further</div><div class="small muted mt-s">Download the plan into your calendar, or wire a Zapier/Make webhook so posts go out on their own. <a class="link" href="#/connectors">Connectors →</a></div></div>
+      </div>
+    </div>`;
+  },
+
   overview(v, vid) {
     const content = scope('content', vid);
     const today = todayISO();
@@ -161,7 +199,7 @@ const T = {
 
 function contentRow(c) {
   const tone = { Published: 'pos', Scheduled: 'info', Drafting: 'acc' };
-  return `<div class="li click" data-a="edit" data-id="${c.id}"><span class="tag">${esc(c.channel || '—')}</span><div class="grow" style="min-width:0"><div class="title ellipsis small">${esc(c.title)}</div><div class="meta">${c.date ? fmtDate(c.date) : 'Unscheduled'} ${vTag(c.ventureId)}</div></div>${pill(c.status || 'Idea', tone[c.status] || '')}</div>`;
+  return `<div class="li click" data-a="edit" data-id="${c.id}"><span class="tag">${esc(c.channel || '—')}</span><div class="grow" style="min-width:0"><div class="title ellipsis small">${esc(c.title)}</div><div class="meta">${c.date ? fmtDate(c.date) : 'Unscheduled'} ${vTag(c.ventureId)}</div></div>${c.body && c.status !== 'Published' ? `<button class="btn ghost sm icon" title="Post" data-a="apPost" data-id="${c.id}">${icon('ext')}</button>` : ''}${pill(c.status || 'Idea', tone[c.status] || '')}</div>`;
 }
 
 function campaignCard(c) {
@@ -174,6 +212,49 @@ function campaignCard(c) {
     <div class="row gap-s meta mt-s small faint wrap">${c.channel ? `<span class="tag">${esc(c.channel)}</span>` : ''}${c.start ? `<span>${fmtDate(c.start)}${c.end ? ' – ' + fmtDate(c.end) : ''}</span>` : ''}${vTag(c.ventureId)}${c.kpi ? `<span>KPI: ${esc(c.kpi)}</span>` : ''}</div>
     ${items.length ? `<div class="mt-s">${progress(pub / items.length * 100)}<div class="tiny faint mt-s">${pub}/${items.length} pieces published</div></div>` : ''}
   </div>`;
+}
+
+// ---------- autopilot ----------
+const AP_DEFAULT = { ventures: null, channels: ['X', 'LinkedIn'], perWeek: 3, weeks: 2 };
+function apVentures() {
+  return store.ventures().filter(x => !['Archived', 'Completed', 'Paused', 'Idea'].includes(x.status) && x.category !== 'Experience' && !/personal/i.test(x.name));
+}
+function apCfg() {
+  const c = { ...AP_DEFAULT, ...(local.autopilot || {}) };
+  if (!c.ventures) c.ventures = apVentures().filter(x => ['Critical', 'High', 'Medium'].includes(x.priority)).map(x => x.id);
+  return c;
+}
+const apSave = patch => { saveLocal({ autopilot: { ...apCfg(), ...patch } }); store.emit('ui'); };
+on('apToggleV', el => { const c = apCfg(); const id = el.dataset.id; apSave({ ventures: c.ventures.includes(id) ? c.ventures.filter(x => x !== id) : [...c.ventures, id] }); });
+on('apToggleCh', el => { const c = apCfg(); const ch = el.dataset.ch; const next = c.channels.includes(ch) ? c.channels.filter(x => x !== ch) : [...c.channels, ch]; if (next.length) apSave({ channels: next }); });
+on('apPer', el => apSave({ perWeek: Number(el.value) }));
+on('apWeeks', el => apSave({ weeks: Number(el.value) }));
+on('apGenerate', el => {
+  const c = apCfg();
+  const ids = el.dataset.v ? [el.dataset.v] : c.ventures;
+  if (!ids.length) return toast('Pick at least one venture', { error: true });
+  const items = planSprint(store.vault, { ventureIds: ids, channels: c.channels, perWeek: c.perWeek, weeks: c.weeks });
+  if (!items.length) return toast('Every angle for these ventures is already scheduled — add a venture or channel');
+  store.mutate(x => { for (const it of items) V.put(x, 'content', it); V.logActivity(x, `Autopilot scheduled ${items.length} posts`, { kind: 'campaign' }); });
+  toast(`Scheduled ${items.length} posts`);
+});
+on('apClear', () => { store.mutate(x => { for (const c of V.list(x, 'content', c => c.autopilot && c.status !== 'Published')) V.remove(x, c.id); }); toast('Cleared unposted drafts'); });
+on('apSkip', el => { const c = store.one(el.dataset.id); if (!c) return; store.update(c.id, { date: toLocalDate(new Date(Date.now() + 2 * DAY)) }); toast('Moved 2 days later'); });
+on('apCopy', el => { const c = store.one(el.dataset.id); if (c) copyText(c.body); });
+on('apPost', el => {
+  const c = store.one(el.dataset.id); if (!c) return;
+  const t = shareTarget(c.channel, c.body || c.title);
+  copyText(c.body || c.title, t.copyOnly ? `Caption copied — paste it in ${c.channel}` : `Opening ${c.channel} (text also copied)`);
+  if (t.href) window.open(t.href, '_blank', 'noopener');
+  store.mutate(x => { V.patch(x, c.id, { status: 'Published', publishedAt: new Date().toISOString() }); V.logActivity(x, `Posted on ${c.channel}: ${c.title}`, { ventureId: c.ventureId, kind: 'campaign' }); });
+  fireWebhook({ title: c.title, body: c.body, channel: c.channel, venture: store.one(c.ventureId)?.name || '', date: c.date });
+});
+
+function postCard(c) {
+  const vv = store.one(c.ventureId);
+  return `<div class="post-card"><div class="row between"><div class="row gap-s"><span class="tag">${esc(c.channel)}</span><span class="small" style="font-weight:600">${esc(c.title)}</span></div><span class="tiny faint">${vv ? esc(vv.name) + ' · ' : ''}${fmtDate(c.date)}</span></div>
+    <div class="post-body">${esc(c.body || '')}</div>
+    <div class="row mt-s"><button class="btn sm primary" data-a="apPost" data-id="${c.id}">${icon('ext')} Post to ${esc(c.channel)}</button><button class="btn sm" data-a="apCopy" data-id="${c.id}">${icon('copy')} Copy</button><button class="btn ghost sm" data-a="edit" data-id="${c.id}">${icon('edit')} Edit</button><span class="grow"></span><button class="btn ghost sm" data-a="apSkip" data-id="${c.id}">Later</button></div></div>`;
 }
 
 // ---------- actions ----------

@@ -18,6 +18,7 @@ import * as memory from './views/memory.js';
 import * as bridge from './views/bridge.js';
 import * as settings from './views/settings.js';
 import * as welcome from './views/welcome.js';
+import * as connectors from './views/connectors.js';
 
 import { actions, on } from './actions.js';
 
@@ -31,9 +32,10 @@ const NAV = [
   { id: 'advisor', label: 'Advisor', icon: 'advisor', href: '#/advisor' },
   { id: 'memory', label: 'Memory', icon: 'memory', href: '#/memory' },
   { id: 'bridge', label: 'Claude Bridge', icon: 'bridge', href: '#/bridge' },
+  { id: 'connectors', label: 'Connectors', icon: 'link', href: '#/connectors' },
 ];
 
-const ROUTES = { '': home, ventures, v: ventures, execute, marketing, discover, research, advisor, memory, bridge, settings };
+const ROUTES = { '': home, ventures, v: ventures, execute, marketing, discover, research, advisor, memory, bridge, settings, connectors };
 
 function parseRoute() {
   const h = location.hash.replace(/^#\/?/, '');

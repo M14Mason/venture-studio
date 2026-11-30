@@ -1,10 +1,13 @@
 // Service worker: offline app shell (stale-while-revalidate for app files, cache-first for fonts).
 // API calls to GitHub are never cached.
-const VERSION = 'pvs-v1.3.1';
+const VERSION = 'pvs-v1.4.0';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/actions.js', './js/store.js', './js/ui.js', './js/schema.js', './js/demo.js',
   './js/core/util.js', './js/core/vault.js', './js/core/crypto.js', './js/core/remote.js', './js/core/packets.js', './js/core/insights.js', './js/core/brief.js', './js/core/board.js',
+  './js/core/autopilot.js',
+  './js/core/github.js',
+  './js/views/connectors.js',
   './js/views/common.js', './js/views/home.js', './js/views/ventures.js', './js/views/execute.js', './js/views/marketing.js', './js/views/discover.js',
   './js/views/research.js', './js/views/advisor.js', './js/views/memory.js', './js/views/bridge.js', './js/views/settings.js', './js/views/welcome.js',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',

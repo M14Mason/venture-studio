@@ -409,6 +409,15 @@ select.input { appearance: none; background-image: url("data:image/svg+xml,%3Csv
 .cal-wrap { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) 260px; align-items: start; }
 .grid > *, .board > *, .hero > * { min-width: 0; }
 
+
+/* ---------- connectors + autopilot ---------- */
+.conn { display: flex; flex-direction: column; }
+.conn-ico { width: 30px; height: 30px; border-radius: 9px; display: inline-grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+.conn-ico svg { width: 16px; height: 16px; }
+.post-card { border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 12px; background: var(--surface-2, rgba(255,255,255,.02)); }
+.post-body { white-space: pre-wrap; font-size: 13.5px; line-height: 1.55; color: var(--text); margin-top: 10px; max-height: 220px; overflow: auto; }
+.input.sm { height: 30px; padding: 0 8px; font-size: 13px; width: auto; margin-left: 6px; }
+
 /* ---------- installed desktop app (title bar drawn by the app) ----------
    Keep content clear of the window's minimize/maximize/close buttons and let the bar drag the window. */
 @media (display-mode: window-controls-overlay) {

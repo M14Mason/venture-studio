@@ -10,6 +10,8 @@ import { on } from '../actions.js';
 import * as V from '../core/vault.js';
 import { askClaude } from './advisor.js';
 import { boardReview } from '../core/board.js';
+import { ghState } from './connectors.js';
+import { repoFor, shipLabel } from '../core/github.js';
 
 const TABS = [
   ['overview', 'Overview'], ['tasks', 'Tasks'], ['roadmap', 'Roadmap'], ['notes', 'Notes'], ['decisions', 'Decisions'],
@@ -125,6 +127,11 @@ const TAB_RENDER = {
           <div class="row between"><div class="upper acc">Advisor challenge</div><button class="btn ghost sm" data-a="askVenture" data-id="${v.id}" data-mode="challenge">${icon('claude')} Go deeper</button></div>
           <div class="col mt-s" style="gap:12px">${qs.map(q => `<div class="small" style="line-height:1.5">${esc(q)}</div>`).join('<div class="divider" style="margin:0"></div>')}</div>
         </div>
+        ${(() => { const g = ghState(); const r = g?.repos && repoFor(v, g.repos); const sched = store.all('content', c => c.ventureId === v.id && c.status !== 'Published' && c.date).length; const posted = store.all('content', c => c.ventureId === v.id && c.status === 'Published').length; return `<div class="card pad">
+          <div class="row between"><div class="upper faint">Shipping & marketing</div><a class="btn ghost sm" href="#/marketing?v=${v.id}&tab=autopilot">${icon('bolt')} Autopilot</a></div>
+          <div class="row gap-l mt-s"><div><div class="score num">${sched}</div><div class="tiny faint">posts scheduled</div></div><div><div class="score num pos">${posted}</div><div class="tiny faint">posted</div></div></div>
+          ${r ? `<div class="small muted mt-s">${icon('layers').replace('<svg', '<svg style="width:13px;height:13px;vertical-align:-2px"')} <a class="link" href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.full)}</a> · ${shipLabel(r)}${r.stars ? ` · ★ ${r.stars}` : ''}</div>` : `<div class="tiny faint mt-s">No public GitHub repo linked${v.repo ? ' (private repos stay hidden)' : ''}.</div>`}
+        </div>`; })()}
         ${(() => { const b = boardReview(store.vault, v); const tone = { 'Back it': 'pos', 'Fix first': 'acc', Concerned: 'warn', Pass: 'neg' }; return `<div class="card" style="cursor:pointer" data-a="go" data-href="#/advisor?tab=board&v=${v.id}">
           <div class="card-head"><h3>Advisory board</h3><div class="more">${pill(b.consensus, tone[b.consensus])}</div></div>
           <div class="card-body"><div class="row gap-l"><div class="score num">${b.avg}</div><div class="grow small muted">${b.reviews.filter(r => !(v.category === 'Experience' && ['investor', 'cfo', 'growth'].includes(r.advisor.id))).map(r => `<span title="${esc(r.advisor.name)}: ${r.verdict}" style="display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px;background:${r.score >= 72 ? 'var(--pos)' : r.score >= 55 ? 'var(--accent)' : r.score >= 38 ? 'var(--warn)' : 'var(--neg)'}"></span>`).join('')}<div class="mt-s">Top concern (${esc(b.weakest.advisor.name.replace('The ', ''))}): ${esc((b.weakest.points.find(p => p.startsWith('−')) || b.weakest.points[0] || '').replace(/^[−+?·]\s*/, ''))}</div></div></div></div>
