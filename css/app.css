@@ -418,6 +418,45 @@ select.input { appearance: none; background-image: url("data:image/svg+xml,%3Csv
 .post-body { white-space: pre-wrap; font-size: 13.5px; line-height: 1.55; color: var(--text); margin-top: 10px; max-height: 220px; overflow: auto; }
 .input.sm { height: 30px; padding: 0 8px; font-size: 13px; width: auto; margin-left: 6px; }
 
+
+/* ---------- status lights, folders, drag and drop ---------- */
+.sig { width: 8px; height: 8px; border-radius: 50%; flex: none; display: inline-block; background: var(--sc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sc) 18%, transparent); }
+.sig-red { --sc: #ef6b5e; animation: sigpulse 2.2s ease-in-out infinite; }
+.sig-yellow { --sc: #e8c15f; }
+.sig-green { --sc: #5fd39a; }
+.sig-grey { --sc: #6b6f78; box-shadow: none; }
+@keyframes sigpulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--sc) 6%, transparent); } }
+.sig-legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 11.5px; color: var(--text-3); margin: -4px 0 18px; }
+.sig-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.caret { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .18s; transform: rotate(90deg); flex: none; }
+.shut .caret { transform: rotate(0deg); }
+.side-folder-h { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 7px; width: 100%; padding: 7px 10px 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); cursor: pointer; border-radius: 8px; }
+.side-folder-h:hover { color: var(--text-2); }
+.side-folder-h .cnt, .vfolder .cnt { margin-left: auto; font-weight: 500; font-size: 11px; color: var(--text-3); letter-spacing: 0; }
+.side > * { flex-shrink: 0; }
+.side-folder-list { padding-left: 6px; min-height: 4px; }
+.side-empty { font-size: 11.5px; color: var(--text-3); padding: 6px 12px; border: 1px dashed var(--line-2); border-radius: 8px; margin: 2px 4px 6px; }
+.nav-venture[draggable="true"] { cursor: grab; }
+.vfolder { margin-bottom: 26px; border-radius: 16px; transition: background .15s, box-shadow .15s; }
+.vfolder-h { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.vfolder-t { all: unset; display: flex; align-items: center; gap: 9px; cursor: pointer; color: var(--text-2); }
+.vfolder-t h2 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -.01em; color: var(--text); }
+.vfolder-t .cnt { margin-left: 0; padding: 1px 7px; border-radius: 10px; background: var(--surface-2, rgba(255,255,255,.05)); }
+.vfolder-h > .row { margin-left: 4px; }
+.vfolder-h > .btn { margin-left: auto; }
+.vcard-sig { display: inline-flex; align-items: center; margin-right: 2px; }
+.vcard-more { opacity: 0; transition: opacity .15s; margin-left: 2px; }
+.vcard:hover .vcard-more, .vcard-more:focus { opacity: 1; }
+@media (hover: none) { .vcard-more { opacity: 1; } }
+.vcard-alert { font-size: 11.5px; color: #ef8d80; background: rgba(239,107,94,.08); border: 1px solid rgba(239,107,94,.2); border-radius: 8px; padding: 5px 9px; margin-top: -4px; }
+.vcard[draggable="true"] { cursor: grab; }
+.dragging { opacity: .35; transform: scale(.98); }
+.is-dragging .vfolder { box-shadow: inset 0 0 0 1px var(--line); }
+.drop-into { background: var(--accent-soft) !important; box-shadow: inset 0 0 0 1px var(--accent) !important; border-radius: 12px; }
+.nav-venture.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
+.vcard.drop-before { box-shadow: -3px 0 0 var(--accent); }
+.drop-hint { grid-column: 1 / -1; padding: 22px; text-align: center; color: var(--text-3); font-size: 12.5px; border: 1px dashed var(--line-2); border-radius: 14px; }
+
 /* ---------- installed desktop app (title bar drawn by the app) ----------
    Keep content clear of the window's minimize/maximize/close buttons and let the bar drag the window. */
 @media (display-mode: window-controls-overlay) {

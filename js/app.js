@@ -21,6 +21,8 @@ import * as welcome from './views/welcome.js';
 import * as connectors from './views/connectors.js';
 
 import { actions, on } from './actions.js';
+import { signals, grouped, UNFILED } from './core/folders.js';
+import { sigDot, sortMode, isCollapsed } from './views/vfolders.js';
 
 const NAV = [
   { id: 'home', label: 'Today', icon: 'home', href: '#/' },
@@ -98,8 +100,12 @@ function sidebar(route) {
       <span><div class="brand-name">Venture <em>Studio</em></div><div class="brand-sub">Personal · Private</div></span>
     </a>
     ${NAV.map(n => `<a class="nav-item ${active === n.id ? 'on' : ''}" href="${n.href}">${icon(n.icon)}<span>${n.label}</span>${n.id === 'bridge' && inbox ? `<span class="badge">${inbox}</span>` : ''}</a>`).join('')}
-    <div class="nav-label"><span>Ventures</span><button class="btn ghost sm icon" data-a="new" data-type="venture" title="New venture" style="height:20px;width:20px">${icon('plus')}</button></div>
-    ${vs.map(v => `<a class="nav-item nav-venture ${route.name === 'v' && route.parts[1] === v.id ? 'on' : ''}" href="#/v/${v.id}"><span class="dot" style="--c:${vColor(v)}"></span><span class="ellipsis">${esc(v.name)}</span>${v.focus ? `<span class="faint" style="margin-left:auto">${icon('star').replace('<svg', '<svg style="width:11px;height:11px"')}</span>` : ''}</a>`).join('') || `<div class="faint small" style="padding:4px 10px">No ventures yet</div>`}
+    <div class="nav-label"><span>Ventures</span><span class="row" style="gap:2px"><button class="btn ghost sm icon" data-a="newFolder" title="New folder" style="height:20px;width:20px">${icon('layers')}</button><button class="btn ghost sm icon" data-a="new" data-type="venture" title="New venture" style="height:20px;width:20px">${icon('plus')}</button></span></div>
+    ${(() => { if (!vs.length) return `<div class="faint small" style="padding:4px 10px">No ventures yet</div>`; const sig = signals(store.vault); const groups = grouped(store.vault, vs, sortMode()); const flat = groups.length === 1 && groups[0].name === UNFILED;
+      const item = (v, g) => `<a class="nav-item nav-venture ${route.name === 'v' && route.parts[1] === v.id ? 'on' : ''}" href="#/v/${v.id}" draggable="true" data-drag-v="${v.id}" data-folder="${esc(g)}">${sigDot(sig[v.id])}<span class="ellipsis">${esc(v.name)}</span>${v.focus ? `<span class="faint" style="margin-left:auto">${icon('star').replace('<svg', '<svg style="width:11px;height:11px"')}</span>` : ''}</a>`;
+      return groups.map(g => { const shut = isCollapsed('side', g.name); const reds = g.items.filter(v => sig[v.id].color === 'red').length;
+        return (flat ? '' : `<div class="side-folder ${shut ? 'shut' : ''}" data-drop-folder="${esc(g.name)}"><button class="side-folder-h" data-a="toggleFolder" data-where="side" data-folder="${esc(g.name)}"><svg class="caret" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg><span class="ellipsis">${esc(g.name)}</span>${reds ? `<span class="sig sig-red" title="${reds} need attention"></span>` : ''}<span class="cnt">${g.items.length}</span></button></div>`)
+          + (shut ? '' : `<div class="side-folder-list" data-drop-folder="${esc(g.name)}">${g.items.map(v => item(v, g.name)).join('') || `<div class="side-empty">Drop ventures here</div>`}</div>`); }).join(''); })()}
     <div class="side-foot">
       <a class="nav-item ${active === 'settings' ? 'on' : ''}" href="#/settings">${icon('settings')}<span>Settings</span></a>
       <div class="sync-chip" data-a="syncNow" title="Sync"><span class="led"></span><span class="sync-text">Sync</span></div>

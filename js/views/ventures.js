@@ -10,6 +10,8 @@ import { on } from '../actions.js';
 import * as V from '../core/vault.js';
 import { askClaude } from './advisor.js';
 import { boardReview } from '../core/board.js';
+import { signals, grouped, UNFILED } from '../core/folders.js';
+import { sigDot, legend, sortSelect, sortMode, isCollapsed } from './vfolders.js';
 import { ghState } from './connectors.js';
 import { repoFor, shipLabel } from '../core/github.js';
 
@@ -33,25 +35,31 @@ export function render(r) {
   const all = store.ventures();
   const groups = { active: all.filter(isActiveVenture), focus: all.filter(v => v.focus && isActiveVenture(v)), dormant: all.filter(v => !isActiveVenture(v)), all };
   const list = groups[filter] || groups.active;
-  const order = { Critical: 0, High: 1, Medium: 2, Low: 3 };
-  list.sort((a, b) => (b.focus ? 1 : 0) - (a.focus ? 1 : 0) || (order[a.priority] ?? 2) - (order[b.priority] ?? 2) || a.name.localeCompare(b.name));
   return `
   <div class="page-head">
     <div><div class="eyebrow">Portfolio</div><h1>Ventures</h1><div class="sub">Businesses, software, websites, research and experiences — each with its own workspace.</div></div>
     <div class="actions"><button class="btn" data-a="go" data-href="#/advisor?tab=compare">${icon('scale')} Compare</button><button class="btn primary" data-a="new" data-type="venture">${icon('plus')} New venture</button></div>
   </div>
-  <div class="chips mb">${[['active', 'Active'], ['focus', 'Focus'], ['dormant', 'Paused & archived'], ['all', 'All']].map(([k, l]) => `<button class="chip ${filter === k ? 'on' : ''}" data-a="vFilter" data-k="${k}">${l} <span class="faint">${groups[k].length}</span></button>`).join('')}</div>
-  ${list.length ? `<div class="grid g3">${list.map(card).join('')}</div>` : empty('No ventures here', 'Add a startup, an internship, a side project — anything you are building or learning from.', `<button class="btn primary" data-a="new" data-type="venture">${icon('plus')} New venture</button>`)}`;
+  <div class="row between wrap mb gap-s"><div class="chips">${[['active', 'Active'], ['focus', 'Focus'], ['dormant', 'Paused & archived'], ['all', 'All']].map(([k, l]) => `<button class="chip ${filter === k ? 'on' : ''}" data-a="vFilter" data-k="${k}">${l} <span class="faint">${groups[k].length}</span></button>`).join('')}</div>
+    <div class="row gap-s wrap">${sortSelect()}<button class="btn sm" data-a="newFolder">${icon('layers')} New folder</button></div></div>
+  ${legend()}
+  ${list.length ? (() => { const sig = signals(store.vault); const gs = grouped(store.vault, list, sortMode()); const flat = gs.length === 1 && gs[0].name === UNFILED;
+    return gs.map(g => { const shut = isCollapsed('page', g.name); const c = { red: 0, yellow: 0, green: 0, grey: 0 }; g.items.forEach(v => c[sig[v.id].color]++);
+      return `<section class="vfolder ${shut ? 'shut' : ''}" data-drop-folder="${esc(g.name)}">
+        ${flat ? '' : `<div class="vfolder-h"><button class="vfolder-t" data-a="toggleFolder" data-where="page" data-folder="${esc(g.name)}"><svg class="caret" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg><h2>${esc(g.name)}</h2><span class="cnt">${g.items.length}</span></button><span class="row gap-s tiny faint">${['red', 'yellow', 'green', 'grey'].filter(k => c[k]).map(k => `<span class="row" style="gap:5px">${sigDot({ color: k, label: '' })}${c[k]}</span>`).join('')}</span>${g.name !== UNFILED ? `<button class="btn ghost sm icon" data-a="folderMenu" data-folder="${esc(g.name)}" title="Folder options">${icon('more')}</button>` : ''}</div>`}
+        ${shut ? '' : `<div class="grid g3">${g.items.map(v => card(v, sig[v.id], g.name)).join('') || `<div class="drop-hint">Drag ventures here</div>`}</div>`}
+      </section>`; }).join(''); })() : empty('No ventures here', 'Add a startup, an internship, a side project — anything you are building or learning from.', `<button class="btn primary" data-a="new" data-type="venture">${icon('plus')} New venture</button>`)}`;
 }
 on('vFilter', el => { filter = el.dataset.k; store.emit('ui'); });
 
-function card(v) {
+function card(v, sg = null, folder = '') {
   const m = latestMetrics(store.vault, v.id);
   const h = ventureHealth(store.vault, v);
   const next = store.all('task', t => t.ventureId === v.id && t.status !== 'done').length;
   const s = m ? m.series.slice(-10) : [];
-  return `<div class="card vcard" style="--c:${vColor(v)}" data-a="go" data-href="#/v/${v.id}">
-    <div class="row">${ventureIcon(v)}<div class="grow" style="min-width:0"><h3 class="ellipsis">${esc(v.name)}${v.focus ? ` <span class="acc" style="font-size:12px">★</span>` : ''}</h3><div class="faint tiny ellipsis">${esc(v.url || v.category || '')}</div></div>${statusPill(v.status)}</div>
+  return `<div class="card vcard" style="--c:${vColor(v)}" data-a="go" data-href="#/v/${v.id}" draggable="true" data-drag-v="${v.id}" data-folder="${esc(folder || UNFILED)}">
+    <div class="row">${sg ? `<span class="vcard-sig">${sigDot(sg)}</span>` : ''}${ventureIcon(v)}<div class="grow" style="min-width:0"><h3 class="ellipsis">${esc(v.name)}${v.focus ? ` <span class="acc" style="font-size:12px">★</span>` : ''}</h3><div class="faint tiny ellipsis">${esc(v.url || v.category || '')}</div></div>${statusPill(v.status)}<button class="btn ghost sm icon vcard-more" data-a="vcardMenu" data-id="${v.id}" title="Move, flag, pin">${icon('more')}</button></div>
+    ${sg && sg.color === 'red' ? `<div class="vcard-alert">${esc(sg.label.replace('Needs attention — ', ''))}</div>` : ''}
     <div class="sum">${esc(v.oneLiner || v.summary || 'No summary yet.')}</div>
     ${m ? `<div class="row between"><div class="row gap-l">${m.users !== null ? `<div><div class="num" style="font-size:17px;font-weight:500">${fmtNum(m.users, { compact: true })}</div><div class="tiny faint">users ${delta(m.dUsers)}</div></div>` : ''}${m.waitlist !== null ? `<div><div class="num" style="font-size:17px;font-weight:500">${fmtNum(m.waitlist, { compact: true })}</div><div class="tiny faint">waitlist ${delta(m.dWaitlist)}</div></div>` : ''}</div>${sparkline(s.map(x => (x.users || 0) + (x.waitlist || 0)), { w: 80, h: 28, color: vColor(v) })}</div>` : ''}
     <div class="foot">${healthBadge(h)}<span>·</span><span>${next} open</span><span>·</span><span>${esc(v.stage || '')}</span><span style="margin-left:auto">${relTime(h.touch)}</span></div>
