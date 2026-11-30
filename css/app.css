@@ -415,8 +415,9 @@ select.input { appearance: none; background-image: url("data:image/svg+xml,%3Csv
   .top {
     -webkit-app-region: drag; app-region: drag;
     padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 16px);
+    padding-right: calc(var(--wco-r, 150px) + 16px);
     padding-left: calc(env(titlebar-area-x, 0px) + 32px);
-    height: max(60px, env(titlebar-area-height, 0px));
+    height: max(60px, env(titlebar-area-height, 0px), var(--wco-h, 0px));
   }
   .top button, .top a, .top input, .top .crumbs a { -webkit-app-region: no-drag; app-region: no-drag; }
   .side { padding-top: max(18px, env(titlebar-area-height, 0px)); }

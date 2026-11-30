@@ -340,6 +340,19 @@ async function boot() {
   }
   if (sp.get('capture') !== null) { history.replaceState(null, '', location.pathname + location.hash); setTimeout(() => openCapture(), 200); }
 
+  // Installed desktop app: measure the window buttons and keep the top bar clear of them.
+  const wco = navigator.windowControlsOverlay;
+  if (wco) {
+    const fit = () => {
+      const root = document.documentElement.style;
+      if (!wco.visible) { root.removeProperty('--wco-r'); root.removeProperty('--wco-h'); return; }
+      const r = wco.getTitlebarAreaRect();
+      root.setProperty('--wco-r', Math.max(0, window.innerWidth - (r.x + r.width)) + 'px');
+      root.setProperty('--wco-h', r.height + 'px');
+    };
+    fit(); wco.addEventListener('geometrychange', fit); window.addEventListener('resize', fit);
+  }
+
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     // When a new version takes over, reload once so updates apply without hunting for a banner.
     let reloading = false;
